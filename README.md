@@ -123,8 +123,4 @@ Patient=1 Consultation=1 Bill=1 Lab=Lab 'Blood Test' completed for patient 1 Pha
 
 ---
 
-👉 This project is a **hands-on demonstration of Temporal** for orchestrating complex real-world business processes in healthcare.
 
----
-
-Do you also want me to add a **sequence diagram** (patient request → workflow → activities → DB → response) in the README for interviews?
