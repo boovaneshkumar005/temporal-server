@@ -1,138 +1,130 @@
-Got it 👍 You want your README to **not only describe the hospital app** but also clearly **explain the Temporal concepts** used.
-
-Here’s an improved **README.md** for your project 👇
 
 ---
 
-# 🏥 Hospital App with Temporal Workflow
+# 🏥 Hospital Management App with Temporal & Go
 
-A simple hospital management application built with **Go**, **Temporal**, and **PostgreSQL**.
-This project demonstrates how **Temporal workflows** can orchestrate complex hospital processes such as patient registration, lab tests, and pharmacy management — ensuring reliability, fault-tolerance, and scalability.
-
----
-
-## ✨ What is Temporal?
-
-[Temporal](https://temporal.io/) is a **workflow orchestration engine** that allows you to write workflows and activities in regular Go code while guaranteeing:
-
-* **Durability** → workflows never “die” (state is stored safely, even if workers crash).
-* **Reliability** → retries failed activities automatically until success (or until max retries).
-* **Scalability** → runs workflows across distributed workers.
-* **Visibility** → query and monitor workflow states.
-* **Cancellation/Timeouts** → stop workflows gracefully when needed.
+This project is a **Hospital Management System** built using **Go**, **Temporal**, and **PostgreSQL**.
+It demonstrates how **Temporal Workflows** can be used to reliably orchestrate long-running hospital processes such as patient registration, doctor consultation, lab tests, pharmacy, and billing.
 
 ---
 
-## 🚀 How Temporal Fits into Hospital App
+## 🚀 Features
 
-This app models **real hospital processes** using Temporal concepts:
+### Temporal Workflow Concepts Demonstrated
 
-### 1. **Workflows**
-
-Workflows are long-running, durable functions.
-In this app:
-
-* `PatientWorkflow` orchestrates a patient’s hospital journey:
-
-  * Patient registration
-  * Lab test (parallel activity)
-  * Pharmacy order (parallel activity)
-  * Discharge process
-
-### 2. **Activities**
-
-Activities are the actual units of work (short, retryable tasks).
-In this app:
-
-* `RegisterPatientActivity` → Save patient info in DB
-* `LabTestActivity` → Order and store lab results
-* `PharmacyActivity` → Handle medicine order
-* `DischargeActivity` → Finalize patient discharge
-
-### 3. **Parallelism**
-
-* **Lab tests and pharmacy orders** can run in parallel.
-* Temporal waits for **both activities** to complete before proceeding.
-
-### 4. **Cancellation**
-
-* A workflow (e.g., patient process) can be **canceled** mid-way if required.
-* Temporal ensures activities stop gracefully.
-
-### 5. **Retries**
-
-* If an activity (like pharmacy DB call) fails, Temporal retries automatically with backoff.
+* **Workflow Orchestration**: Coordinates patient registration → doctor consultation → lab tests & pharmacy (parallel) → billing.
+* **Activities with Dependency Injection**: Database operations (patient registration, consultations, billing) are injected into workflows as activities.
+* **Retry Policies**: Activities automatically retry with exponential backoff on failure (e.g., billing DB error).
+* **Parallel Execution**: Lab tests and pharmacy run concurrently to save time.
+* **Workflow Cancellation**: Supports cancellation via REST API (using Temporal signals).
+* **REST API Integration**: Exposes workflow management through HTTP endpoints for external services.
 
 ---
 
-## 🛠️ Tech Stack
+## 🏗 Architecture
 
-* **Go** → Backend & Temporal worker implementation
-* **Temporal** → Workflow orchestration
-* **PostgreSQL** → Persistent storage for patient, lab, pharmacy data
-* **REST API** → Exposes endpoints to trigger workflows and query status
-
----
-
-## 📂 Workflow Example
-
-### Patient Admission Flow
-
-```mermaid
-flowchart TD
-    A[Register Patient] --> B{Parallel Activities}
-    B --> C[Lab Test]
-    B --> D[Pharmacy Order]
-    C --> E[Wait for Both]
-    D --> E
-    E --> F[Discharge Patient]
+```
+Go API Layer  --->  Temporal Client  --->  Temporal Server
+       |                     |
+       v                     v
+   PostgreSQL  <--- Activities (DB injected)
 ```
 
-* **Temporal Workflow** ensures that if **Lab Test fails**, only that activity is retried — the rest continue unaffected.
-* The workflow state is **durable**, so even if the service restarts, the workflow resumes where it left off.
+* **API Layer**: Exposes REST endpoints using Gorilla Mux (`/patients`, `/bills`, `/workflows/cancel`).
+* **Temporal Workflow**: Orchestrates patient flow in the hospital.
+* **Activities**: Perform real DB operations (Postgres).
+* **Signals**: Allow external cancellation of workflows.
+* **Retry Policy**: Configurable retries for resilient DB operations.
 
 ---
 
-## 🔧 How to Run
+## ⚙️ Workflow Steps
 
-1. **Start Temporal Server** (via Docker Compose or Temporal CLI):
+1. **Register Patient** → Stores patient in DB.
+2. **Doctor Consultation** → Adds consultation notes to DB.
+3. **Parallel Tasks**:
 
-   ```bash
-   temporal server start-dev
-   ```
-
-2. **Run PostgreSQL** (via Docker or installed locally).
-
-3. **Start Worker**
-
-   ```bash
-   go run worker/main.go
-   ```
-
-4. **Run API Server**
-
-   ```bash
-   go run api/main.go
-   ```
-
-5. **Trigger Workflow via REST**
-
-   ```bash
-   curl -X POST http://localhost:8080/patient/start -d '{"patient_id": 123}'
-   ```
+   * **Lab Test** (Blood test)
+   * **Pharmacy** (Medicine distribution)
+4. **Generate Bill** → Creates a bill entry in DB.
+5. **Completion** → Returns all details (patient, consultation, bill, lab, pharmacy).
 
 ---
 
-## 📌 Key Learnings
+## 📡 REST API Endpoints
 
-* Temporal replaces **custom retry, cron, or state machines** with **durable workflows**.
-* You don’t need to worry about **server crashes** — workflows continue automatically.
-* Perfect for long-running processes like **hospital workflows, payments, supply chain, etc.**
+### 1. Start Workflow (Register Patient)
+
+```http
+POST /patients
+{
+  "name": "John Doe"
+}
+```
+
+✅ Starts the hospital workflow for a patient.
 
 ---
 
-⚡ *This project shows how Temporal makes hospital processes reliable, fault-tolerant, and easy to manage with clean Go code.*
+### 2. Get Patient
+
+```http
+GET /patients/{id}
+```
+
+✅ Fetch patient details from PostgreSQL.
 
 ---
 
-Would you like me to also add a **“Temporal vs Traditional Approach” comparison table** in this README so it’s extra clear for interviews?
+### 3. Get Bill
+
+```http
+GET /bills/{id}
+```
+
+✅ Fetch billing details from PostgreSQL.
+
+---
+
+### 4. Cancel Workflow
+
+```http
+POST /workflows/{workflow_id}/cancel
+```
+
+✅ Sends a cancellation signal to Temporal to stop the workflow.
+
+---
+
+## 🛠 Tech Stack
+
+* **Go** – Application logic & API
+* **Temporal** – Workflow orchestration
+* **PostgreSQL** – Persistent storage
+* **Gorilla Mux** – REST API router
+
+---
+
+## 🎯 Why Temporal in this Project?
+
+* Traditional cron jobs / queues **fail silently** → Temporal ensures reliability with retries.
+* Hospital workflows are **stateful and long-running** (patients might wait hours/days). Temporal can **pause and resume**.
+* **Parallel execution** reduces waiting times (lab & pharmacy).
+* **Cancellations** are easy with workflow signals.
+* Strong **auditability** – every step is recorded by Temporal.
+
+---
+
+## 🧪 Example Workflow Output
+
+```
+Patient=1 Consultation=1 Bill=1 Lab=Lab 'Blood Test' completed for patient 1 Pharmacy=Medicine 'Painkiller' provided for patient 1
+```
+
+---
+
+👉 This project is a **hands-on demonstration of Temporal** for orchestrating complex real-world business processes in healthcare.
+
+---
+
+Do you also want me to add a **sequence diagram** (patient request → workflow → activities → DB → response) in the README for interviews?
